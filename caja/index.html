@@ -285,6 +285,9 @@ const TOKEN = 'EHxXgDal7GRZnLzJSLAxucx7';   // debe coincidir con el del Apps Sc
 const DRIVE_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbwxjy5LMZ5jaDjstChBZ9ZFoqSNwAOLrDYUCFo7dW3IVF5Iq6tSHUH18mDYEPbhMz2V/exec';               // URL /exec del Apps Script (se puede poner con ⚙)
 const REP_DEF = ['MC','Alex','Anas','Kevin','Denis'];
 const PER_DEF = ['Alex','MC','Haian','Gisella','Anas','Kevin','Denis','Carmen','Laura'];
+// Entrada por defecto: 17:30 todos, 20:30 los de esta lista (Ivan, 8-oct-2026). Se puede cambiar a mano.
+const ENT_TARDE = ['denis','dennis','adam','kevin','cosmin','laura','anas'];
+const entDef=n=>ENT_TARDE.includes(String(n).trim().toLowerCase())?'20:30':'17:30';
 const BILLETES = [100,50,20,10,5];
 const METODOS = [['O','Efectivo'],['T','Tarjeta'],['W','Web'],['JE','Just Eat']];
 
@@ -335,6 +338,8 @@ function vacio(fecha){return {fecha:fecha||fechaDefecto(), repN:[...cfg.rep()], 
 let st=vacio();
 let hist={};   // fecha -> registro de cierre
 
+// Valor a mostrar/usar: la entrada sin rellenar toma la hora por defecto
+function val(k){const v=get(k); const p=k.split('|'); return (v===''&&p[0]==='hor'&&p[2]==='e')?entDef(p[1]):v;}
 function get(k){const [a,b,c]=k.split('|'); const o=st[a]||{}; return c?((o[b]||{})[c]??''):(o[b]??'');}
 function set(k,v){const [a,b,c]=k.split('|'); st[a]=st[a]||{};
   if(c){st[a][b]=st[a][b]||{}; st[a][b][c]=v;} else st[a][b]=v;}
@@ -364,7 +369,7 @@ function calc(){
     x.P=Math.round(C(get(`rep|${n}|P`))/100); r.ped+=x.P; r.rep[n]=x;});
   r.totRep=r.col.O+r.col.T+r.col.W+r.col.JE;
   r.z1=C(get('z|z1')); r.z2=C(get('z|z2')); r.zje=C(get('z|je')); r.sumaZ=r.z1+r.z2+r.zje;
-  r.horas=0; perList().forEach(n=>{const m=horasTurno(get(`hor|${n}|e`),get(`hor|${n}|s`)); r.hor[n]=m; if(m) r.horas+=m;});
+  r.horas=0; perList().forEach(n=>{const m=horasTurno(val(`hor|${n}|e`),get(`hor|${n}|s`)); r.hor[n]=m; if(m) r.horas+=m;});
   const d=k=>C(get('din|'+k));
   r.tarj=d('tRep')+d('tRec')+d('web')+d('totem')+d('je');
   r.efec=BILLETES.reduce((a,b)=>a+d('b'+b),0)+d('mon');
@@ -391,14 +396,14 @@ function render(){
   document.querySelectorAll('#repBody input[data-k$="|P"]').forEach(el=>{el.classList.add('ped'); el.inputMode='numeric';});
   document.getElementById('horBody').innerHTML=perList().map(n=>
     `<tr data-fila-hor="${esc(n)}"><td class="nom">${esc(n)}${tag(n,fijoP)}</td>
-      <td><input type="time" class="hora" data-k="${esc(`hor|${n}|e`)}" value="${esc(get(`hor|${n}|e`))}"></td>
+      <td><input type="time" class="hora" data-k="${esc(`hor|${n}|e`)}" value="${esc(val(`hor|${n}|e`))}"></td>
       <td><input type="time" class="hora" data-k="${esc(`hor|${n}|s`)}" value="${esc(get(`hor|${n}|s`))}"></td>
       <td class="tot" data-hor="${esc(n)}"></td>${btnQuitar('hor',n)}</tr>`).join('')+
     addRow('hor',5,'Añadir persona…');
   document.getElementById('nombres').innerHTML=conocidos().map(n=>`<option value="${esc(n)}">`).join('');
   document.getElementById('billetes').innerHTML=BILLETES.map(b=>
     `<div class="campo"><label>Billetes de ${b} €<small id="h-b${b}"></small></label>${inp('din|b'+b)}</div>`).join('');
-  document.querySelectorAll('input[data-k]').forEach(el=>el.value=get(el.dataset.k));
+  document.querySelectorAll('input[data-k]').forEach(el=>el.value=val(el.dataset.k));
   document.getElementById('fecha').value=st.fecha;
   document.getElementById('notas').value=st.notas||'';
   recalc();
@@ -459,12 +464,12 @@ function payload(){
   reps.forEach(n=>{const x=r.rep[n];
     datos.rep[n]={P:x.P, O:num2(x.O), T:num2(x.T), W:num2(x.W), JE:num2(x.JE), total:num2(x.tot)};
     detalle.push([st.fecha,'Repartidor',n,x.P||'',num2(x.O),num2(x.T),num2(x.W),num2(x.JE),num2(x.tot),'','','']);});
-  pers.forEach(n=>{const e=get(`hor|${n}|e`), s2=get(`hor|${n}|s`);
+  pers.forEach(n=>{const e=val(`hor|${n}|e`), s2=get(`hor|${n}|s`);
     datos.hor[n]={entrada:e, salida:s2, horas:hDec(r.hor[n])};
     detalle.push([st.fecha,'Horario',n,'','','','','','',e,s2,hDec(r.hor[n])]);});
   const txtRep=reps.map(n=>{const x=r.rep[n];
     return `${n}: `+[x.P?`${x.P} ped`:'',...METODOS.filter(([m])=>x[m]).map(([m])=>`${m} ${dec(x[m])}`)].filter(Boolean).join(' · ')+` = ${dec(x.tot)}`;}).join(' | ');
-  const txtHor=pers.map(n=>`${n} ${get(`hor|${n}|e`)||'?'}–${get(`hor|${n}|s`)||'?'}`+(r.hor[n]!=null?` (${String(hDec(r.hor[n])).replace('.',',')} h)`:'')).join(' | ');
+  const txtHor=pers.map(n=>`${n} ${val(`hor|${n}|e`)||'?'}–${get(`hor|${n}|s`)||'?'}`+(r.hor[n]!=null?` (${String(hDec(r.hor[n])).replace('.',',')} h)`:'')).join(' | ');
   add('Fecha',st.fecha);
   add('Nº pedidos',r.ped);
   METODOS.forEach(([m])=>add(`Total ${m}`,num2(r.col[m]))); add('Total repartidores',num2(r.totRep));
