@@ -284,7 +284,12 @@
 const TOKEN = 'EHxXgDal7GRZnLzJSLAxucx7';   // debe coincidir con el del Apps Script
 const DRIVE_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbwxjy5LMZ5jaDjstChBZ9ZFoqSNwAOLrDYUCFo7dW3IVF5Iq6tSHUH18mDYEPbhMz2V/exec';               // URL /exec del Apps Script (se puede poner con ⚙)
 const REP_DEF = ['MC','Alex','Anas','Kevin','Denis'];
-const PER_DEF = ['Alex','MC','Haian','Gisella','Anas','Kevin','Denis','Carmen','Laura'];
+const PER_DEF = ['Alex','MC','Haian','Gisella','Anas','Kevin','Denis','Carmen','Laura','Adam','Cosmin'];
+// Una sola vez: si la tablet ya tiene su lista guardada en ⚙, añadirle Adam y Cosmin (8-oct-2026)
+try{if(!localStorage.getItem('cajaMig20261008')){const v=JSON.parse(localStorage.getItem('cajaPer'));
+  if(Array.isArray(v)&&v.length){['Adam','Cosmin'].forEach(n=>{if(!v.some(x=>x.toLowerCase()===n.toLowerCase())) v.push(n);});
+    localStorage.setItem('cajaPer',JSON.stringify(v));}
+  localStorage.setItem('cajaMig20261008','1');}}catch(e){}
 // Entrada por defecto: 17:30 todos, 20:30 los de esta lista (Ivan, 8-oct-2026). Se puede cambiar a mano.
 const ENT_TARDE = ['denis','dennis','adam','kevin','cosmin','laura','anas'];
 const entDef=n=>ENT_TARDE.includes(String(n).trim().toLowerCase())?'20:30':'17:30';
