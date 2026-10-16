@@ -124,6 +124,14 @@
   #mQuitar .caja{width:min(460px,100%)}
   #mQuitar .acc{flex-direction:column}
   #mQuitar .acc .btn{width:100%}
+  /* Just Eat por familias */
+  .fams{display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px}
+  .fam{display:flex; align-items:center; gap:8px; border:1px solid var(--linea); border-radius:12px; padding:8px 10px; background:#fbfaf7}
+  .fam.con{background:#fff; border-color:var(--rojo)}
+  .fam .fn{flex:1; min-width:0; hyphens:auto; overflow-wrap:anywhere; font-weight:700; line-height:1.15}
+  .fam .num{flex-shrink:0; width:56px; min-width:56px; text-align:center; padding:0 4px}
+  .pm{flex-shrink:0; border:0; width:44px; height:52px; border-radius:10px; font-size:24px; font-weight:700; cursor:pointer; background:#eef0f2; color:var(--txt)}
+  .pm.mas{background:var(--rojo); color:#fff}
 </style>
 </head>
 <body>
@@ -140,6 +148,7 @@
   <button class="tab on" data-tab="rep">🛵 Repartidores</button>
   <button class="tab" data-tab="hor">🕒 Horarios</button>
   <button class="tab" data-tab="din">💶 Dinero</button>
+  <button class="tab" data-tab="je">🛍️ Just Eat</button>
   <button class="tab" data-tab="his">📚 Historial</button>
 </nav>
 
@@ -203,6 +212,16 @@
       <div class="card"><h2>Notas</h2><textarea id="notas" placeholder="Incidencias, vales, pagos a proveedores en efectivo…"></textarea></div>
     </section>
 
+    <!-- JUST EAT: recuento de unidades por familia -->
+    <section class="panel" id="p-je">
+      <div class="card">
+        <h2>Just Eat · unidades vendidas por familia</h2>
+        <div class="fams" id="jeBody"></div>
+        <div class="sub"><span>Total unidades</span><span id="tJEu"></span></div>
+        <div class="nota-vac">Pon cuántas unidades de cada familia se han vendido por Just Eat esta noche. Las familias se cambian en ⚙.</div>
+      </div>
+    </section>
+
     <!-- HISTORIAL -->
     <section class="panel" id="p-his">
       <div class="card">
@@ -244,6 +263,7 @@
   </div>
   <div class="grid2">
     <div><label>Tolerancia de descuadre (€) <small>se considera cuadrado</small></label><input id="cfTol" inputmode="decimal" placeholder="0,00"></div>
+    <div><label>Familias Just Eat <small>(una por línea)</small></label><textarea id="cfFam"></textarea></div>
   </div>
   <label>URL de Apps Script <small>(termina en /exec; vacío = solo se guarda en la tablet)</small></label>
   <input id="cfURL" placeholder="https://script.google.com/macros/s/…/exec">
@@ -293,6 +313,9 @@ try{if(!localStorage.getItem('cajaMig20261008')){const v=JSON.parse(localStorage
 // Entrada por defecto: 17:30 todos, 20:30 los de esta lista (Ivan, 8-oct-2026). Se puede cambiar a mano.
 const ENT_TARDE = ['denis','dennis','adam','kevin','cosmin','laura','anas'];
 const entDef=n=>ENT_TARDE.includes(String(n).trim().toLowerCase())?'20:30':'17:30';
+// Familias para el recuento de Just Eat (las del TPV que se venden; Ivan 16-oct-2026). Editables en ⚙.
+const FAM_DEF = ['Pizzas','Pizza espelta','Sin gluten','Vegano / vegetariano','Griego','Mexicano','Fritos',
+  'Bocadillos','Coca y CR','Pasta','Platos caseros','Ensaladas','Creps y postres','Bebidas y helados'];
 const BILLETES = [100,50,20,10,5];
 const METODOS = [['O','Efectivo'],['T','Tarjeta'],['W','Web'],['JE','Just Eat']];
 
@@ -312,6 +335,7 @@ const cfg={
   rep:()=>lista('cajaRep',REP_DEF), per:()=>lista('cajaPer',PER_DEF),
   url:()=>{const v=localStorage.getItem('cajaURL'); return ((v!==null?v:DRIVE_URL_DEFAULT)||'').trim();},
  tol:()=>localStorage.getItem('cajaTol')||'',
+  fam:()=>lista('cajaFam',FAM_DEF),
 };
 
 /* ---------- Utilidades ---------- */
@@ -339,7 +363,7 @@ const fmtH=m=>m==null?'—':Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStar
 
 /* ---------- Estado ---------- */
 function vacio(fecha){return {fecha:fecha||fechaDefecto(), repN:[...cfg.rep()], perN:[...cfg.per()],
-  rep:{}, z:{}, hor:{}, din:{}, notas:''};}
+  rep:{}, z:{}, hor:{}, din:{}, jeu:{}, notas:''};}
 let st=vacio();
 let hist={};   // fecha -> registro de cierre
 
@@ -351,6 +375,9 @@ function set(k,v){const [a,b,c]=k.split('|'); st[a]=st[a]||{};
 
 // Lista de ESTA noche (se edita desde la pantalla; arranca con la lista fija de ⚙)
 const repList=()=>st.repN, perList=()=>st.perN;
+// Familias Just Eat: las de ⚙ + las que tengan unidades en esta hoja (por si se quitó una de ⚙)
+const uds=f=>{const n=parseInt(String((st.jeu||{})[f]??'').trim(),10); return n>0?n:0;};
+const famList=()=>{const l=[...cfg.fam()]; Object.keys(st.jeu||{}).forEach(f=>{if(uds(f)&&!l.includes(f)) l.push(f);}); return l;};
 // ¿La fila tiene datos? Si no, no cuenta ni se guarda.
 const repTiene=n=>['P',...METODOS.map(([m])=>m)].some(m=>C(get(`rep|${n}|${m}`))!==0);
 const horTiene=n=>!!(get(`hor|${n}|e`)||get(`hor|${n}|s`));
@@ -381,6 +408,7 @@ function calc(){
   r.sumaDin=r.tarj+r.efec; r.contado=r.sumaDin;
   r.esperado=r.sumaZ; r.desc=r.contado-r.esperado;
   r.tol=C(cfg.tol()); r.cuadra=Math.abs(r.desc)<=r.tol;
+  r.jeu={}; r.jeuTot=0; famList().forEach(f=>{const u=uds(f); if(u){r.jeu[f]=u; r.jeuTot+=u;}});
   r.billMal=BILLETES.filter(b=>d('b'+b)%(b*100)!==0);
   return r;
 }
@@ -408,6 +436,11 @@ function render(){
   document.getElementById('nombres').innerHTML=conocidos().map(n=>`<option value="${esc(n)}">`).join('');
   document.getElementById('billetes').innerHTML=BILLETES.map(b=>
     `<div class="campo"><label>Billetes de ${b} €<small id="h-b${b}"></small></label>${inp('din|b'+b)}</div>`).join('');
+  document.getElementById('jeBody').innerHTML=famList().map(f=>
+    `<div class="fam" data-fam="${esc(f)}"><span class="fn">${esc(f)}</span>
+      <button class="pm" data-pm="-1" data-f="${esc(f)}">−</button>
+      <input class="num" inputmode="numeric" placeholder="0" data-k="${esc(`jeu|${f}`)}">
+      <button class="pm mas" data-pm="1" data-f="${esc(f)}">＋</button></div>`).join('');
   document.querySelectorAll('input[data-k]').forEach(el=>el.value=val(el.dataset.k));
   document.getElementById('fecha').value=st.fecha;
   document.getElementById('notas').value=st.notas||'';
@@ -422,12 +455,14 @@ function hint(dinero,ref,etq,k){ // pista "Hoja 1: X" con botón para copiar
 }
 function recalc(){
   const r=calc();
-  document.querySelectorAll('input.num[data-k]').forEach(el=>el.classList.toggle('mal',cents(el.value)===null));
+  document.querySelectorAll('input.num[data-k]').forEach(el=>el.classList.toggle('mal',el.dataset.k.startsWith('jeu|')?!/^\s*\d*\s*$/.test(el.value):cents(el.value)===null));
   Object.entries(r.rep).forEach(([n,x])=>{const td=document.querySelector(`[data-tot="${CSS.escape(n)}"]`); if(td) td.textContent=x.tot?eur(x.tot):'—';
     const tr=document.querySelector(`[data-fila-rep="${CSS.escape(n)}"]`); if(tr) tr.classList.toggle('vac',!repTiene(n));});
   perList().forEach(n=>{const tr=document.querySelector(`[data-fila-hor="${CSS.escape(n)}"]`); if(tr) tr.classList.toggle('vac',!horTiene(n));});
   txt('tP',r.ped?r.ped+' ped.':'—'); txt('tO',eur(r.col.O)); txt('tT',eur(r.col.T)); txt('tW',eur(r.col.W)); txt('tJE',eur(r.col.JE)); txt('tRep',eur(r.totRep));
   txt('sumaZ',eur(r.sumaZ));
+  document.querySelectorAll('[data-fam]').forEach(el=>el.classList.toggle('con',!!uds(el.dataset.fam)));
+  txt('tJEu',r.jeuTot?r.jeuTot+' uds.':'—');
   Object.entries(r.hor).forEach(([n,m])=>{const td=document.querySelector(`[data-hor="${CSS.escape(n)}"]`); if(td) td.textContent=fmtH(m);});
   txt('tHoras',fmtH(r.horas)+` <small style="color:var(--mut);font-weight:400">(${(r.horas/60).toLocaleString('es-ES',{maximumFractionDigits:2})} h)</small>`);
   BILLETES.forEach(b=>{const e=document.getElementById('h-b'+b), v=C(get('din|b'+b)); if(!e) return;
@@ -465,13 +500,14 @@ const hDec=m=>m==null?'':Math.round(m/60*100)/100;
 function payload(){
   const r=calc(), H=[], V=[]; const add=(h,v)=>{H.push(h); V.push(v);};
   const reps=repList().filter(repTiene), pers=perList().filter(horTiene);
-  const datos={rep:{}, hor:{}}, detalle=[];
+  const datos={rep:{}, hor:{}, jeu:r.jeu}, detalle=[];
   reps.forEach(n=>{const x=r.rep[n];
     datos.rep[n]={P:x.P, O:num2(x.O), T:num2(x.T), W:num2(x.W), JE:num2(x.JE), total:num2(x.tot)};
     detalle.push([st.fecha,'Repartidor',n,x.P||'',num2(x.O),num2(x.T),num2(x.W),num2(x.JE),num2(x.tot),'','','']);});
   pers.forEach(n=>{const e=val(`hor|${n}|e`), s2=get(`hor|${n}|s`);
     datos.hor[n]={entrada:e, salida:s2, horas:hDec(r.hor[n])};
     detalle.push([st.fecha,'Horario',n,'','','','','','',e,s2,hDec(r.hor[n])]);});
+  Object.entries(r.jeu).forEach(([f,u])=>detalle.push([st.fecha,'Just Eat',f,u,'','','','','','','','']));
   const txtRep=reps.map(n=>{const x=r.rep[n];
     return `${n}: `+[x.P?`${x.P} ped`:'',...METODOS.filter(([m])=>x[m]).map(([m])=>`${m} ${dec(x[m])}`)].filter(Boolean).join(' · ')+` = ${dec(x.tot)}`;}).join(' | ');
   const txtHor=pers.map(n=>`${n} ${val(`hor|${n}|e`)||'?'}–${get(`hor|${n}|s`)||'?'}`+(r.hor[n]!=null?` (${String(hDec(r.hor[n])).replace('.',',')} h)`:'')).join(' | ');
@@ -487,6 +523,7 @@ function payload(){
   add('Descuadre',num2(r.desc)); add('Cuadra',r.cuadra?'SÍ':'NO');
   add('Nº repartidores',reps.length); add('Nº personas',pers.length); add('Total horas',hDec(r.horas));
   add('Repartidores',txtRep); add('Horarios',txtHor);
+  add('JE unidades',r.jeuTot); add('JE por familia',Object.entries(r.jeu).map(([f,u])=>`${f}: ${u}`).join(' | '));
   add('Notas',st.notas||''); add('Cerrado el',new Date().toLocaleString('es-ES'));
   add('Datos (JSON)',JSON.stringify(datos));
   return {headers:H, values:V, detalle, r};
@@ -511,6 +548,7 @@ async function cerrarCaja(){
   limpio.repN=limpio.repN.filter(repTiene); limpio.perN=limpio.perN.filter(horTiene);
   Object.keys(limpio.rep).forEach(n=>{if(!limpio.repN.includes(n)) delete limpio.rep[n];});
   Object.keys(limpio.hor).forEach(n=>{if(!limpio.perN.includes(n)) delete limpio.hor[n];});
+  limpio.jeu=Object.fromEntries(Object.entries(r.jeu).map(([f,u])=>[f,String(u)]));
   const reg={fecha:st.fecha, st:limpio, headers, values, detalle,
     resumen:{esperado:r.esperado, contado:r.contado, desc:r.desc, cuadra:r.cuadra, horas:r.horas},
     ts:Date.now(), enviado:false};
@@ -572,6 +610,7 @@ function abrirCfg(){
   document.getElementById('cfRep').value=cfg.rep().join('\n');
   document.getElementById('cfPer').value=cfg.per().join('\n');
   document.getElementById('cfTol').value=cfg.tol();
+  document.getElementById('cfFam').value=cfg.fam().join('\n');
   document.getElementById('cfURL').value=cfg.url();
   document.getElementById('mCfg').classList.add('on');
 }
@@ -583,6 +622,7 @@ function guardarCfg(){
   localStorage.setItem('cajaRep',JSON.stringify(rep.length?rep:REP_DEF));
   localStorage.setItem('cajaPer',JSON.stringify(per.length?per:PER_DEF));
   localStorage.setItem('cajaTol',tol);
+  const fam=lin('cfFam'); localStorage.setItem('cajaFam',JSON.stringify(fam.length?fam:FAM_DEF));
   localStorage.setItem('cajaURL',document.getElementById('cfURL').value.trim());
   // La hoja de esta noche sigue a la lista fija: altas nuevas entran; bajas salen si no tienen datos
   const sync=(noche,ant,nue,tiene)=>{nue.filter(n=>!ant.includes(n)&&!noche.includes(n)).forEach(n=>noche.push(n));
@@ -644,6 +684,8 @@ document.addEventListener('focusin',e=>{if(e.target.matches('input.num')) setTim
 document.addEventListener('click',async e=>{const b=e.target.closest('button,[data-tab]'); if(!b) return;
   if(b.dataset.tab){document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));
     document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.tab)); window.scrollTo(0,0);}
+  else if(b.dataset.pm){const f=b.dataset.f, k=`jeu|${f}`; const u=Math.max(0,uds(f)+Number(b.dataset.pm));
+    set(k,u?String(u):''); const el=document.querySelector(`input[data-k="${CSS.escape(k)}"]`); if(el) el.value=get(k); recalc(); guardar();}
   else if(b.dataset.copia){set(b.dataset.copia,String(b.dataset.v).replace('.',',')); render(); guardar();}
   else if(b.dataset.quita){pedirQuitar(b.dataset.quita,b.dataset.n);}
   else if(b.dataset.add){anadir(b.dataset.add,b.dataset.fijo==='1');}
