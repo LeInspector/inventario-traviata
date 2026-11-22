@@ -473,7 +473,7 @@ function recalc(){
     else if(v%(b*100)===0){e.textContent=`= ${v/(b*100)} billete${v===b*100?'':'s'}`; e.className='';}
     else{e.textContent=`⚠ no es múltiplo de ${b} €`; e.className='aviso';}});
   txt('h-tRep',hint(C(get('din|tRep')),r.col.T,'Hoja 1 (T)','din|tRep'));
-  txt('h-web',hint(C(get('din|web')),r.col.W,'Hoja 1 (W)','din|web'));
+  txt('h-web',hint(C(get('din|web')),r.col.W+r.wr,'Hoja 1 (W + Web Recoger)','din|web'));
   txt('h-je',hint(C(get('din|je')),r.zje,'Z de JE','din|je'));
   txt('subTarj',eur(r.tarj)); txt('subEfec',eur(r.efec)); txt('sumaDin',eur(r.sumaDin));
   txt('cEsp',eur(r.esperado)); txt('cDin',eur(r.sumaDin)); txt('cCont',eur(r.contado));
@@ -485,7 +485,7 @@ function recalc(){
   const chk=(etq,a,b)=>{const d=a-b; return `<div class="fila"><span>${etq}</span><span class="${d?'koc':'okc'}">${d?eurS(d):'✓'}</span></div>`;};
   txt('checks',
     chk('Tarjeta repartidores vs Σ T',C(get('din|tRep')),r.col.T)+
-    chk('Web vs Σ W',C(get('din|web')),r.col.W)+
+    chk('Web vs Σ W + Web Recoger',C(get('din|web')),r.col.W+r.wr)+
     chk('JE dinero vs JE (Z)',C(get('din|je')),r.zje)+
     chk('Z1 Llevar vs repartidores + Web Recoger',r.z1,r.totZ1)+
     (r.billMal.length?`<div class="fila"><span>Billetes no múltiplos</span><span class="koc">${r.billMal.join(', ')} €</span></div>`:''));
