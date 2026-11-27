@@ -65,6 +65,10 @@
   .zsum{background:#faf8f4; border-radius:10px; height:52px; display:flex; align-items:center; justify-content:flex-end; padding:0 12px; font-size:21px; font-weight:800}
   aside{position:sticky; top:122px}
   /* Cabecera de repartidores fija al bajar (solo mientras se ve la tabla) */
+  /* Letra de columna dentro de cada casilla (no se pierde al escribir con el teclado abierto) */
+  #repBody td[data-c]{position:relative}
+  #repBody td[data-c]::before{content:attr(data-c); position:absolute; left:12px; top:7px; font-size:12px; font-weight:800; color:var(--mut); pointer-events:none; z-index:1}
+  #repBody td[data-c]:focus-within::before{color:var(--rojo)}
   table.stk thead th{position:sticky; top:var(--stk,122px); z-index:5; background:var(--card); box-shadow:0 2px 0 var(--linea)}
   .cuadre .fila{display:flex; justify-content:space-between; padding:7px 0; border-top:1px solid #f0ede7; font-variant-numeric:tabular-nums}
   .cuadre .fila:first-of-type{border-top:0}
@@ -429,7 +433,7 @@ function render(){
       <button class="mini prim" data-add="${tipo}" data-fijo="0">＋ Solo hoy</button>
       <button class="mini" data-add="${tipo}" data-fijo="1">＋ Hoy y fijo</button></div></td></tr>`;
   document.getElementById('repBody').innerHTML=repList().map(n=>
-    `<tr data-fila-rep="${esc(n)}"><td class="nom">${esc(n)}${tag(n,fijoR)}</td><td>${inp(`rep|${n}|P`,'')}</td>${METODOS.map(([m])=>`<td>${inp(`rep|${n}|${m}`,'')}</td>`).join('')}<td class="tot" data-tot="${esc(n)}"></td>${btnQuitar('rep',n)}</tr>`).join('')+
+    `<tr data-fila-rep="${esc(n)}"><td class="nom">${esc(n)}${tag(n,fijoR)}</td><td data-c="Nº">${inp(`rep|${n}|P`,'')}</td>${METODOS.map(([m])=>`<td data-c="${m}">${inp(`rep|${n}|${m}`,'')}</td>`).join('')}<td class="tot" data-tot="${esc(n)}"></td>${btnQuitar('rep',n)}</tr>`).join('')+
     addRow('rep',8,'Añadir repartidor…');
   document.querySelectorAll('#repBody input[data-k$="|P"]').forEach(el=>{el.classList.add('ped'); el.inputMode='numeric';});
   document.getElementById('horBody').innerHTML=perList().map(n=>
