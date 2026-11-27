@@ -169,7 +169,7 @@
           <tbody id="repBody"></tbody>
           <tfoot><tr class="totales"><td>Totales</td><td id="tP"></td><td id="tO"></td><td id="tT"></td><td id="tW"></td><td id="tJE"></td><td id="tRep"></td><td></td></tr>
             <tr class="webrec"><td class="nom">🌐 Web Recoger <small>(no lleva repartidor)</small></td><td><input class="num ped" inputmode="numeric" placeholder="" data-k="wr|P"></td><td colspan="4"></td><td><input class="num" inputmode="decimal" placeholder="0,00" data-k="wr|imp"></td><td></td></tr>
-            <tr class="totales"><td>Total con Web Recoger <small>(= Z1)</small></td><td id="tP2"></td><td colspan="4"></td><td id="tZ1"></td><td></td></tr></tfoot>
+            <tr class="totales"><td>Z1 = repartidores sin JE + Web Recoger</td><td id="tP2"></td><td colspan="4"></td><td id="tZ1"></td><td></td></tr></tfoot>
         </table>
         <div class="nota-vac">Las filas en gris no tienen datos: no cuentan y no se guardan. ✕ quita a alguien de esta noche.</div>
       </div>
@@ -301,7 +301,7 @@
  *                + Billetes (100+50+20+10+5, en €) + Monedas         (lo que hay/consta al cerrar)
  *   Descuadre    = Suma dinero − Esperado      (>0 sobra dinero, <0 falta; verde si |d| ≤ tolerancia)
  * Comprobaciones informativas (no cambian el descuadre):
- *   Tarjeta repartidores ≈ Σ T;  Web ≈ Σ W;  JE (dinero) ≈ JE (Z);  Z1 Llevar ≈ Σ total repartidores.
+ *   Tarjeta repartidores ≈ Σ T;  Web ≈ Σ W;  JE (dinero) ≈ JE (Z);  Z1 Llevar ≈ Σ (O+T+W) repartidores + Web Recoger (JE no entra en Z1).
  *
  * PERSONAS: cada noche tiene su propia lista (st.repN / st.perN), que arranca con la lista fija
  * de ⚙ y se cambia desde la propia pantalla (＋ añadir / ✕ quitar). Una fila sin datos no cuenta
@@ -408,7 +408,7 @@ function calc(){
     METODOS.forEach(([m])=>{x[m]=C(get(`rep|${n}|${m}`)); t+=x[m]; r.col[m]+=x[m];}); x.tot=t;
     x.P=Math.round(C(get(`rep|${n}|P`))/100); r.ped+=x.P; r.rep[n]=x;});
   r.totRep=r.col.O+r.col.T+r.col.W+r.col.JE;
-  r.wr=C(get('wr|imp')); r.wrP=Math.round(C(get('wr|P'))/100); r.totZ1=r.totRep+r.wr;
+  r.wr=C(get('wr|imp')); r.wrP=Math.round(C(get('wr|P'))/100); r.totZ1=r.totRep-r.col.JE+r.wr; // JE de repartidores no entra en Z1
   r.z1=C(get('z|z1')); r.z2=C(get('z|z2')); r.zje=C(get('z|je')); r.sumaZ=r.z1+r.z2+r.zje;
   r.horas=0; perList().forEach(n=>{const m=horasTurno(val(`hor|${n}|e`),get(`hor|${n}|s`)); r.hor[n]=m; if(m) r.horas+=m;});
   const d=k=>C(get('din|'+k));
@@ -493,7 +493,7 @@ function recalc(){
     chk('Tarjeta repartidores vs Σ T',C(get('din|tRep')),r.col.T)+
     chk('Web vs Σ W + Web Recoger',C(get('din|web')),r.col.W+r.wr)+
     chk('JE dinero vs JE (Z)',C(get('din|je')),r.zje)+
-    chk('Z1 Llevar vs repartidores + Web Recoger',r.z1,r.totZ1)+
+    chk('Z1 Llevar vs repartidores (sin JE) + Web Recoger',r.z1,r.totZ1)+
     (r.billMal.length?`<div class="fila"><span>Billetes no múltiplos</span><span class="koc">${r.billMal.join(', ')} €</span></div>`:''));
   txt('resumen',`Esperado <b>${eur(r.esperado)}</b> · Contado <b>${eur(r.contado)}</b> · Descuadre <b class="${vacia?'':(r.cuadra?'okc':'koc')}" style="color:${vacia?'':(r.cuadra?'var(--verde)':'var(--rojo)')}">${vacia?'—':eurS(r.desc)}</b>`);
   txt('dia',fechaLarga(st.fecha));
