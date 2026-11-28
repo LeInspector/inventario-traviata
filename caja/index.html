@@ -167,9 +167,11 @@
         <table class="stk">
           <thead><tr><th>Repartidor</th><th><b>Nº</b>Pedidos</th><th><b>O</b>Efectivo</th><th><b>T</b>Tarjeta</th><th><b>W</b>Web</th><th><b>JE</b>Just Eat</th><th><b>Total</b>&nbsp;</th><th></th></tr></thead>
           <tbody id="repBody"></tbody>
-          <tfoot><tr class="totales"><td>Totales</td><td id="tP"></td><td id="tO"></td><td id="tT"></td><td id="tW"></td><td id="tJE"></td><td id="tRep"></td><td></td></tr>
-            <tr class="webrec"><td class="nom">🌐 Web Recoger <small>(no lleva repartidor)</small></td><td><input class="num ped" inputmode="numeric" placeholder="" data-k="wr|P"></td><td colspan="4"></td><td><input class="num" inputmode="decimal" placeholder="0,00" data-k="wr|imp"></td><td></td></tr>
-            <tr class="totales"><td>Z1 = repartidores sin JE + Web Recoger</td><td id="tP2"></td><td colspan="4"></td><td id="tZ1"></td><td></td></tr></tfoot>
+          <tfoot><tr class="totales"><td>Totales repartidores</td><td id="tP"></td><td id="tO"></td><td id="tT"></td><td id="tW"></td><td id="tJE"></td><td id="tRep"></td><td></td></tr>
+            <tr class="webrec"><td class="nom">🌐 Web Recoger <small>(no lleva repartidor)</small></td><td><input class="num ped" inputmode="numeric" placeholder="" data-k="wr|P"></td><td></td><td></td><td><input class="num" inputmode="decimal" placeholder="0,00" data-k="wr|imp"></td><td></td><td class="tot" id="tWR"></td><td></td></tr>
+            <tr class="webrec"><td class="nom">🛍️ Just Eat Recoger <small>(no lleva repartidor)</small></td><td><input class="num ped" inputmode="numeric" placeholder="" data-k="jr|P"></td><td></td><td></td><td></td><td><input class="num" inputmode="decimal" placeholder="0,00" data-k="jr|imp"></td><td class="tot" id="tJR"></td><td></td></tr>
+            <tr class="totales"><td>Total</td><td id="tPT"></td><td id="tOT"></td><td id="tTT"></td><td id="tWT"></td><td id="tJET"></td><td id="tTodo"></td><td></td></tr>
+            <tr class="totales"><td>Z1 = O + T + W + Web Recoger <small>(sin JE)</small></td><td></td><td colspan="4"></td><td id="tZ1"></td><td></td></tr></tfoot>
         </table>
         <div class="nota-vac">Las filas en gris no tienen datos: no cuentan y no se guardan. ✕ quita a alguien de esta noche.</div>
       </div>
@@ -371,7 +373,7 @@ const fmtH=m=>m==null?'—':Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStar
 
 /* ---------- Estado ---------- */
 function vacio(fecha){return {fecha:fecha||fechaDefecto(), repN:[...cfg.rep()], perN:[...cfg.per()],
-  rep:{}, z:{}, hor:{}, din:{}, jeu:{}, wr:{}, notas:''};}
+  rep:{}, z:{}, hor:{}, din:{}, jeu:{}, wr:{}, jr:{}, notas:''};}
 let st=vacio();
 let hist={};   // fecha -> registro de cierre
 
@@ -409,6 +411,8 @@ function calc(){
     x.P=Math.round(C(get(`rep|${n}|P`))/100); r.ped+=x.P; r.rep[n]=x;});
   r.totRep=r.col.O+r.col.T+r.col.W+r.col.JE;
   r.wr=C(get('wr|imp')); r.wrP=Math.round(C(get('wr|P'))/100); r.totZ1=r.totRep-r.col.JE+r.wr; // JE de repartidores no entra en Z1
+  r.jr=C(get('jr|imp')); r.jrP=Math.round(C(get('jr|P'))/100);
+  r.totW=r.col.W+r.wr; r.totJE=r.col.JE+r.jr; r.pedT=r.ped+r.wrP+r.jrP; r.todo=r.totRep+r.wr+r.jr;
   r.z1=C(get('z|z1')); r.z2=C(get('z|z2')); r.zje=C(get('z|je')); r.sumaZ=r.z1+r.z2+r.zje;
   r.horas=0; perList().forEach(n=>{const m=horasTurno(val(`hor|${n}|e`),get(`hor|${n}|s`)); r.hor[n]=m; if(m) r.horas+=m;});
   const d=k=>C(get('din|'+k));
@@ -468,7 +472,8 @@ function recalc(){
   Object.entries(r.rep).forEach(([n,x])=>{const td=document.querySelector(`[data-tot="${CSS.escape(n)}"]`); if(td) td.textContent=x.tot?eur(x.tot):'—';
     const tr=document.querySelector(`[data-fila-rep="${CSS.escape(n)}"]`); if(tr) tr.classList.toggle('vac',!repTiene(n));});
   perList().forEach(n=>{const tr=document.querySelector(`[data-fila-hor="${CSS.escape(n)}"]`); if(tr) tr.classList.toggle('vac',!horTiene(n));});
-  txt('tP',r.ped?r.ped+' ped.':'—'); txt('tO',eur(r.col.O)); txt('tT',eur(r.col.T)); txt('tW',eur(r.col.W)); txt('tJE',eur(r.col.JE)); txt('tRep',eur(r.totRep)); txt('tZ1',eur(r.totZ1)); txt('tP2',(r.ped+r.wrP)?(r.ped+r.wrP)+' ped.':'—');
+  txt('tP',r.ped?r.ped+' ped.':'—'); txt('tO',eur(r.col.O)); txt('tT',eur(r.col.T)); txt('tW',eur(r.col.W)); txt('tJE',eur(r.col.JE)); txt('tRep',eur(r.totRep)); txt('tZ1',eur(r.totZ1)); txt('tWR',r.wr?eur(r.wr):'—'); txt('tJR',r.jr?eur(r.jr):'—');
+  txt('tPT',r.pedT?r.pedT+' ped.':'—'); txt('tOT',eur(r.col.O)); txt('tTT',eur(r.col.T)); txt('tWT',eur(r.totW)); txt('tJET',eur(r.totJE)); txt('tTodo',eur(r.todo));
   txt('sumaZ',eur(r.sumaZ));
   document.querySelectorAll('[data-fam]').forEach(el=>el.classList.toggle('con',!!uds(el.dataset.fam)));
   txt('tJEu',r.jeuTot?r.jeuTot+' uds.':'—');
@@ -493,6 +498,7 @@ function recalc(){
     chk('Tarjeta repartidores vs Σ T',C(get('din|tRep')),r.col.T)+
     chk('Web vs Σ W + Web Recoger',C(get('din|web')),r.col.W+r.wr)+
     chk('JE dinero vs JE (Z)',C(get('din|je')),r.zje)+
+    chk('Σ JE + JE Recoger vs JE (Z)',r.totJE,r.zje)+
     chk('Z1 Llevar vs repartidores (sin JE) + Web Recoger',r.z1,r.totZ1)+
     (r.billMal.length?`<div class="fila"><span>Billetes no múltiplos</span><span class="koc">${r.billMal.join(', ')} €</span></div>`:''));
   txt('resumen',`Esperado <b>${eur(r.esperado)}</b> · Contado <b>${eur(r.contado)}</b> · Descuadre <b class="${vacia?'':(r.cuadra?'okc':'koc')}" style="color:${vacia?'':(r.cuadra?'var(--verde)':'var(--rojo)')}">${vacia?'—':eurS(r.desc)}</b>`);
@@ -522,7 +528,7 @@ function payload(){
   const txtHor=pers.map(n=>`${n} ${val(`hor|${n}|e`)||'?'}–${get(`hor|${n}|s`)||'?'}`+(r.hor[n]!=null?` (${String(hDec(r.hor[n])).replace('.',',')} h)`:'')).join(' | ');
   add('Fecha',st.fecha);
   add('Nº pedidos',r.ped);
-  METODOS.forEach(([m])=>add(`Total ${m}`,num2(r.col[m]))); add('Total repartidores',num2(r.totRep)); add('Web Recoger pedidos',r.wrP); add('Web Recoger',num2(r.wr)); add('Repartidores + Web Recoger',num2(r.totZ1));
+  METODOS.forEach(([m])=>add(`Total ${m}`,num2(r.col[m]))); add('Total repartidores',num2(r.totRep)); add('Web Recoger pedidos',r.wrP); add('Web Recoger',num2(r.wr)); add('Repartidores + Web Recoger',num2(r.totZ1)); add('JE Recoger pedidos',r.jrP); add('JE Recoger',num2(r.jr)); add('Total pedidos',r.pedT); add('Total W + Web Recoger',num2(r.totW)); add('Total JE + JE Recoger',num2(r.totJE)); add('Total todo',num2(r.todo));
   add('Z1 Llevar',num2(r.z1)); add('Z2 Recoger',num2(r.z2)); add('JE (Z)',num2(r.zje)); add('Suma Z',num2(r.sumaZ));
   [['tRep','Tarjeta repartidores'],['tRec','Tarjeta recoger'],['web','Web'],['totem','Tótem'],['je','JE (dinero)']]
     .forEach(([k,h])=>add(h,num2(C(get('din|'+k)))));
